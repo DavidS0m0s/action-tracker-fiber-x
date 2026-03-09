@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { 
+        font-family: 'Google Sans', Arial, sans-serif; 
+        padding: 20px;
+        background: #f8f9fa;
+      }
+      h1 { 
+        color: #202124; 
+        margin-bottom: 8px;
+        font-size: 24px;
+      }
+      .subtitle {
+        color: #5f6368;
+        margin-bottom: 24px;
+        font-size: 14px;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 16px;
+        margin-bottom: 24px;
+      }
+      .stat-card {
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      }
+      .stat-number {
+        font-size: 32px;
+        font-weight: 600;
+        color: #1a73e8;
+        margin-bottom: 4px;
+      }
+      .stat-label {
+        color: #5f6368;
+        font-size: 14px;
+      }
+      .section {
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        margin-bottom: 16px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      }
+      h2 {
+        color: #202124;
+        font-size: 18px;
+        margin-bottom: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid #e8eaed;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th {
+        text-align: left;
+        padding: 12px 8px;
+        font-size: 13px;
+        color: #5f6368;
+        font-weight: 500;
+        border-bottom: 2px solid #e8eaed;
+      }
+      td {
+        padding: 12px 8px;
+        font-size: 14px;
+        color: #202124;
+        border-bottom: 1px solid #f1f3f4;
+      }
+      tr:hover {
+        background: #f8f9fa;
+      }
+      .overdue { color: #d93025; font-weight: 600; }
+      .warning { color: #f29900; }
+      .badge {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .badge-en { background: #e8f0fe; color: #1967d2; }
+      .badge-es { background: #fce8e6; color: #c5221f; }
+      .badge-zh { background: #e6f4ea; color: #137333; }
+      .priority-high { color: #d93025; }
+      .priority-medium { color: #f29900; }
+      .priority-low { color: #5f6368; }
+      .empty {
+        text-align: center;
+        color: #5f6368;
+        padding: 40px;
+        font-style: italic;
+      }
+      .loading {
+        text-align: center;
+        padding: 60px;
+        color: #5f6368;
+      }
+      .refresh-btn {
+        background: #1a73e8;
+        color: white;
+        border: none;
+        padding: 10px 24px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        margin-bottom: 20px;
+      }
+      .refresh-btn:hover {
+        background: #1765cc;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>📊 Action Tracker Dashboard</h1>
+    <div class="subtitle" id="subtitle">Loading data...</div>
+    
+    <button class="refresh-btn" onclick="load()">🔄 Refresh</button>
+    
+    <div class="stats" id="stats"></div>
+    
+    <div class="section">
+      <h2>🔥 Overdue Tasks</h2>
+      <div id="overdue"></div>
+    </div>
+    
+    <div class="section">
+      <h2>📋 By Owner</h2>
+      <div id="byOwner"></div>
+    </div>
+    
+    <div class="section">
+      <h2>🌍 By Language</h2>
+      <div id="byLanguage"></div>
+    </div>
+
+    <script>
+      function load() {
+        document.getElementById('subtitle').textContent = 'Loading...';
+        google.script.run
+          .withSuccessHandler(render)
+          .withFailureHandler(err => {
+            document.getElementById('subtitle').textContent = 'Error: ' + err.message;
+          })
+          .getDashboardData();
+      }
+      
+      function render(data) {
+        const now = new Date();
+        document.getElementById('subtitle').textContent = 
+          `Last updated: ${now.toLocaleString()}`;
+        
+        // Stats
+        const statsHtml = `
+          <div class="stat-card">
+            <div class="stat-number">${data.stats.total}</div>
+            <div class="stat-label">Total Active Tasks</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number overdue">${data.stats.overdue}</div>
+            <div class="stat-label">Overdue</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number warning">${data.stats.dueSoon}</div>
+            <div class="stat-label">Due in 7 Days</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number">${data.stats.inProgress}</div>
+            <div class="stat-label">In Progress</div>
+          </div>
+        `;
+        document.getElementById('stats').innerHTML = statsHtml;
+        
+        // Overdue tasks
+        if (data.overdue.length === 0) {
+          document.getElementById('overdue').innerHTML = 
+            '<div class="empty">✓ No overdue tasks</div>';
+        } else {
+          const overdueHtml = `
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Owner</th>
+                  <th>Task</th>
+                  <th>Due</th>
+                  <th>Days Late</th>
+                  <th>Priority</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${data.overdue.map(t => `
+                  <tr>
+                    <td>${t.id}</td>
+                    <td>${t.owner}</td>
+                    <td>${t.task}</td>
+                    <td class="overdue">${t.due}</td>
+                    <td class="overdue">${t.daysLate}</td>
+                    <td class="priority-${t.priority.toLowerCase()}">${t.priority}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          `;
+          document.getElementById('overdue').innerHTML = overdueHtml;
+        }
+        
+        // By owner
+        const ownerHtml = `
+          <table>
+            <thead>
+              <tr>
+                <th>Owner</th>
+                <th>Total</th>
+                <th>Overdue</th>
+                <th>In Progress</th>
+                <th>Blocked</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${Object.entries(data.byOwner).map(([owner, stats]) => `
+                <tr>
+                  <td>${owner}</td>
+                  <td>${stats.total}</td>
+                  <td class="${stats.overdue > 0 ? 'overdue' : ''}">${stats.overdue}</td>
+                  <td>${stats.inProgress}</td>
+                  <td class="${stats.blocked > 0 ? 'warning' : ''}">${stats.blocked}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+        document.getElementById('byOwner').innerHTML = ownerHtml;
+        
+        // By language
+        const langHtml = `
+          <table>
+            <thead>
+              <tr>
+                <th>Language</th>
+                <th>Total Tasks</th>
+                <th>Overdue</th>
+                <th>Due This Week</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${Object.entries(data.byLanguage).map(([lang, stats]) => `
+                <tr>
+                  <td><span class="badge badge-${lang.toLowerCase()}">${lang}</span></td>
+                  <td>${stats.total}</td>
+                  <td class="${stats.overdue > 0 ? 'overdue' : ''}">${stats.overdue}</td>
+                  <td class="${stats.dueSoon > 0 ? 'warning' : ''}">${stats.dueSoon}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+        document.getElementById('byLanguage').innerHTML = langHtml;
+      }
+      
+      load();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      body { font-family: Arial, sans-serif; padding: 12px; }
+      label { display: block; margin-top: 10px; font-weight: 600; }
+      select, input, textarea { width: 100%; box-sizing: border-box; padding: 8px; margin-top: 6px; }
+      textarea { height: 90px; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .btn { margin-top: 14px; padding: 10px; width: 100%; cursor: pointer; }
+      .hint { font-size: 12px; opacity: 0.8; margin-top: 6px; }
+      .status { margin-top: 10px; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <h3 style="margin:0 0 6px 0;">New Task</h3>
+    <div class="hint">Creates the task in EN, then auto-translates + syncs to ES and ZH.</div>
+
+    <label>Owner</label>
+    <select id="owner"></select>
+
+<label>Input language</label>
+<select id="langTab"></select>
+<div class="hint">Type the task/comments in this language. The tracker will translate to the other tabs.</div>
+
+    <div class="row">
+      <div>
+        <label>Due date</label>
+        <input id="due" type="date" />
+      </div>
+      <div>
+        <label>Priority</label>
+        <select id="priority"></select>
+      </div>
+    </div>
+
+    <label>Status</label>
+    <select id="status"></select>
+
+    <label>Project</label>
+    <select id="project"></select>
+    <div class="hint">Optional. Select a project or leave blank.</div>
+
+    <label>Task (English)</label>
+    <textarea id="task" placeholder="Describe the task..."></textarea>
+
+    <label>Comments (English)</label>
+    <textarea id="comments" placeholder="Optional..."></textarea>
+
+    <button class="btn" onclick="submit()">Create Task</button>
+    <div class="status" id="statusMsg"></div>
+<script>
+  function setStatus(msg) {
+    document.getElementById("statusMsg").textContent = msg || "";
+  }
+
+  function load() {
+    setStatus("Loading…");
+    google.script.run
+      .withSuccessHandler(data => {
+        // Owners
+        const ownerSel = document.getElementById("owner");
+        ownerSel.innerHTML = "";
+        (data.users || []).forEach(u => {
+          const opt = document.createElement("option");
+          opt.value = u.name;
+          opt.textContent = u.name + (u.language ? ` (${u.language})` : "");
+          ownerSel.appendChild(opt);
+        });
+
+        // Languages
+        const langSel = document.getElementById("langTab");
+        langSel.innerHTML = "";
+        (data.languages || ["EN","ES","ZH"]).forEach(l => {
+          const opt = document.createElement("option");
+          opt.value = l;
+          opt.textContent = l;
+          langSel.appendChild(opt);
+        });
+        langSel.value = "EN";
+
+        // Priority
+        const pr = document.getElementById("priority");
+        pr.innerHTML = "";
+        (data.priorities || []).forEach(p => {
+          const opt = document.createElement("option");
+          opt.value = p;
+          opt.textContent = p;
+          pr.appendChild(opt);
+        });
+        pr.value = "Medium";
+
+        // Status
+        const st = document.getElementById("status");
+        st.innerHTML = "";
+        (data.statuses || []).forEach(s => {
+          const opt = document.createElement("option");
+          opt.value = s;
+          opt.textContent = s;
+          st.appendChild(opt);
+        });
+        st.value = "Not started";
+
+        // Project
+        const pj = document.getElementById("project");
+        pj.innerHTML = "";
+        const blankOpt = document.createElement("option");
+        blankOpt.value = "";
+        blankOpt.textContent = "(none)";
+        pj.appendChild(blankOpt);
+        (data.projects || []).forEach(p => {
+          const opt = document.createElement("option");
+          opt.value = p;
+          opt.textContent = p;
+          pj.appendChild(opt);
+        });
+
+        setStatus("");
+      })
+      .withFailureHandler(err => setStatus("Error: " + (err && err.message ? err.message : err)))
+      .getNewTaskFormData();
+  }
+
+  function submit() {
+    const payload = {
+      owner: document.getElementById("owner").value,
+      langTab: document.getElementById("langTab").value,
+      due: document.getElementById("due").value,
+      priority: document.getElementById("priority").value,
+      status: document.getElementById("status").value,
+      project: document.getElementById("project").value,
+      task: document.getElementById("task").value,
+      comments: document.getElementById("comments").value
+    };
+
+    setStatus("Creating…");
+    google.script.run
+      .withSuccessHandler(() => {
+        setStatus("✅ Created.");
+        document.getElementById("task").value = "";
+        document.getElementById("comments").value = "";
+      })
+      .withFailureHandler(err => setStatus("Error: " + (err && err.message ? err.message : err)))
+      .submitNewTaskFromSidebar(payload);
+  }
+
+  load();
+</script>
+
+  </body>
+</html>
